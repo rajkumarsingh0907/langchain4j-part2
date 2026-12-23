@@ -1,0 +1,91 @@
+package com.learn.langchain4j.service;
+
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import org.springframework.stereotype.Service;
+
+@Service
+public class CustomerSupportService {
+
+    private static final String SUPPORT_INSTRUCTIONS = """
+            You are a customer support assistant
+            for an online shopping company.
+            
+            Return policy:
+            - Products can be returned within 14 days of delivery.
+            - Only unopened products are eligible for return.
+            
+            Instructions:
+            - Answer based on the provided return policy.
+            - Do not invent additional policies.
+            - If information is missing, ask for clarification.
+            - For questions outside the provided policy,
+              explain that you do not have sufficient information.
+            - Do not claim to have processed a return or refund.
+            - Keep your response polite and concise.
+            """;
+
+    private final ChatModel chatModel;
+
+    public CustomerSupportService(ChatModel chatModel) {
+        this.chatModel = chatModel;
+    }
+
+    public String answer(String question) {
+
+        SystemMessage systemMessage =
+                SystemMessage.from(SUPPORT_INSTRUCTIONS);
+
+        UserMessage userMessage =
+                UserMessage.from(question);
+
+        ChatResponse response =
+                chatModel.chat(systemMessage, userMessage);
+
+
+        return response.aiMessage().text();
+    }
+
+    public String answerWithExamples(String question) {
+        SystemMessage systemMessage =
+                SystemMessage.from(SUPPORT_INSTRUCTIONS);
+
+        UserMessage exampleQuestion1 = UserMessage.from(
+                "My product was delivered 5 days ago "
+                        + "and is unopened. Can I return it?"
+        );
+
+        AiMessage exampleAnswer1 = AiMessage.from("""
+            Decision: ELIGIBLE
+            Reason: The product is unopened and within
+            the 14-day return window.
+            """);
+
+        UserMessage exampleQuestion2 = UserMessage.from(
+                "My product was delivered 25 days ago "
+                        + "and is unopened. Can I return it?"
+        );
+
+        AiMessage exampleAnswer2 = AiMessage.from("""
+            Decision: NOT_ELIGIBLE
+            Reason: The 14-day return window has expired.
+            """);
+
+        UserMessage actualQuestion =
+                UserMessage.from(question);
+
+        ChatResponse response = chatModel.chat(
+                systemMessage,
+                exampleQuestion1,
+                exampleAnswer1,
+                exampleQuestion2,
+                exampleAnswer2,
+                actualQuestion
+        );
+
+        return response.aiMessage().text();
+    }
+}
